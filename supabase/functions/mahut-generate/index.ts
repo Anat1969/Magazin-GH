@@ -65,15 +65,17 @@ const SYSTEM = `את/ה העורך/ת הראשי/ת של "המהות", מגזי�
 
 const HOURLY_LIMIT = 20;
 
-async function createdLastHour(): Promise<number> {
+async function createdLastHour(column = "created_at"): Promise<number> {
   const since = new Date(Date.now() - 3600_000).toISOString();
-  const r = await fetch(`${SB_URL}/rest/v1/mahut_articles?select=id&created_at=gte.${since}`, {
+  const r = await fetch(`${SB_URL}/rest/v1/mahut_articles?select=id&${column}=gte.${since}`, {
     method: "HEAD",
     headers: { ...SB_HEADERS, Prefer: "count=exact" },
   });
   const range = r.headers.get("content-range") ?? "";
   return Number(range.split("/")[1]) || 0;
 }
+
+const imagesLastHour = () => createdLastHour("image_generated_at");
 
 function falKey(): string | undefined {
   const direct = Deno.env.get("FAL_API_KEY")?.trim();
@@ -85,10 +87,15 @@ function falKey(): string | undefined {
   }
 }
 
+// The photographer's fixed style. The site shows the same line next to every prompt.
+const PHOTO_BASE = "Documentary realism, professional architecture photography, high-key, airy, soft natural light, generous white space, no text.";
+let lastImageError = "";
+
 async function makeImage(prompt: string, id: string): Promise<string | null> {
   const key = falKey();
-  if (!key) return null;
-  const full = `${prompt}. Documentary realism, professional architecture photography, high-key, airy, soft natural light, generous white space, no text.`;
+  lastImageError = "";
+  if (!key) { lastImageError = "FAL_API_KEY חסר"; return null; }
+  const full = `${prompt}. ${PHOTO_BASE}`;
   for (const [endpoint, body] of [
     ["https://fal.run/fal-ai/nano-banana-2", { prompt: full, image_size: "landscape_16_9" }],
     ["https://fal.run/fal-ai/flux/schnell", { prompt: full, image_size: "landscape_16_9", num_inference_steps: 4, num_images: 1 }],
@@ -99,7 +106,7 @@ async function makeImage(prompt: string, id: string): Promise<string | null> {
         headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!r.ok) continue;
+      if (!r.ok) { lastImageError = `fal ${r.status}: ${(await r.text()).slice(0, 160)}`; continue; }
       const data = await r.json();
       const url = data?.images?.[0]?.url;
       if (!url) continue;
@@ -107,14 +114,14 @@ async function makeImage(prompt: string, id: string): Promise<string | null> {
       if (!img.ok) return url;
       const type = img.headers.get("content-type") ?? "image/jpeg";
       const ext = type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg";
-      const path = `articles/${id}.${ext}`;
+      const path = `articles/${id}-${Date.now().toString(36)}.${ext}`;
       const up = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${path}`, {
         method: "POST",
         headers: { ...SB_HEADERS, "Content-Type": type, "x-upsert": "true", "Cache-Control": "31536000" },
         body: await img.arrayBuffer(),
       });
       return up.ok ? `${SB_URL}/storage/v1/object/public/${BUCKET}/${path}` : url;
-    } catch (_) { /* try next */ }
+    } catch (e) { lastImageError = String(e).slice(0, 160); }
   }
   return null;
 }
@@ -123,12 +130,34 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
+  let body: { input?: string; rootId?: string; action?: string; id?: string; prompt?: string };
+  try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
+
+  // Re-shoot the image of an existing article, from its prompt or an edited one.
+  if (body.action === "image") {
+    if (!body.id || !/^[0-9a-f-]{36}$/i.test(body.id)) return json({ error: "מזהה כתבה חסר" }, 400);
+    if ((await imagesLastHour()) >= HOURLY_LIMIT) {
+      return json({ error: "צולמו הרבה תמונות בשעה האחרונה. נסו שוב מאוחר יותר." }, 429);
+    }
+    const q = await fetch(`${SB_URL}/rest/v1/mahut_articles?select=id,title,visual_prompt&id=eq.${body.id}`, { headers: SB_HEADERS });
+    const [row] = q.ok ? await q.json() : [];
+    if (!row) return json({ error: "הכתבה לא נמצאה" }, 404);
+    const prompt = String(body.prompt ?? row.visual_prompt ?? row.title).trim().slice(0, 1500);
+    const image_url = await makeImage(prompt, row.id);
+    if (!image_url) return json({ error: `הצלם לא החזיר תמונה. ${lastImageError}` }, 502);
+    const patch = { image_url, visual_prompt: prompt, image_generated_at: new Date().toISOString() };
+    await fetch(`${SB_URL}/rest/v1/mahut_articles?id=eq.${row.id}`, {
+      method: "PATCH",
+      headers: { ...SB_HEADERS, "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    return json({ image_url, visual_prompt: prompt });
+  }
+
   if ((await createdLastHour()) >= HOURLY_LIMIT) {
     return json({ error: "נוצרו הרבה כתבות בשעה האחרונה. נסו שוב מאוחר יותר." }, 429);
   }
 
-  let body: { input?: string; rootId?: string };
-  try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
   const input = String(body.input ?? "").trim().slice(0, 4000);
   if (!input) return json({ error: "צריך לכתוב מחשבה." }, 400);
 

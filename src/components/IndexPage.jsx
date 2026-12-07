@@ -21,7 +21,7 @@ export default function IndexPage({ articles, status, isAdmin, topic }) {
   return (
     <div className="index">
       <header className="page-head">
-        <span className="mono kicker">ארכיון</span>
+        <span className="mono kicker">ארכיון · <a href="#/a4" className="index__a4">כל הכתבות בדפי A4</a></span>
         <h1 className="page-head__title">{topic || 'כל הגיליונות'}</h1>
         <nav className="topics" aria-label="סינון לפי נושא">
           <a href="#/index" className={!topic ? 'is-active' : ''}>הכול</a>

@@ -7,6 +7,7 @@ export function parseHash() {
   const [page, id] = h.split('/');
   if (page === 'a' && id) return { page: 'article', id };
   if (page === 'new') return { page: 'compose', rootId: id || null };
+  if (page === 'a4') return { page: 'a4', id: id || null };
   if (page === 'index') return { page: 'index', topic: id || null };
   return { page: 'home' };
 }
