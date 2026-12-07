@@ -13,9 +13,10 @@ const TECH = [
   ['תמונות', 'Supabase Storage · הדלי mahut-media'],
   ['מנוע יצירה', 'Edge Function · mahut-generate, עד 20 כתבות בשעה'],
   ['כותב הכתבות', 'Claude של Anthropic · המפתח ANTHROPIC_API_KEY'],
-  ['צלם', 'fal.ai · nano-banana-2, ובגיבוי flux schnell · המפתח FAL_API_KEY'],
+  ['צלם', 'fal.ai · nano-banana-2, ובגיבוי flux schnell · המפתח FAL_API_KEY. כשאין יתרה: פרומפט להעתקה והעלאה לתיקייה uploads בדלי'],
   ['תיקיות', 'src/components · supabase/functions/mahut-generate · public'],
   ['גופנים', 'Frank Ruhl Libre · IBM Plex Sans Hebrew · IBM Plex Mono'],
+  ['A4 ו-PDF', 'הנתיב #/a4: כל כתבה בדף A4 אחד, הגופן מתכוונן עד שהכול נכנס, והורדה דרך חלון ההדפסה'],
   ['הקראה', 'Web Speech API של הדפדפן, קול עברי אם קיים'],
   ['גישה', 'פתוחה לכולם, בלי כניסה. אין מחיקה, רק הסתרה'],
 ];
@@ -52,6 +53,7 @@ export default function TopBar({ route }) {
     if (!el) return;
     el.items = [
       { label: 'כתבה חדשה', onSelect: () => { window.location.hash = '#/new'; } },
+      { label: 'המגזין בדפי A4', onSelect: () => { window.location.hash = '#/a4'; } },
       { label: 'כרטיס טכני', pressed: open, onSelect: () => setOpen((o) => !o) },
     ];
   }, [open]);

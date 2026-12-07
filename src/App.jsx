@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
+import A4Page from './components/A4Page';
 import ArticlePage from './components/ArticlePage';
 import Compose from './components/Compose';
 import Home from './components/Home';
@@ -31,6 +32,7 @@ export default function App() {
 
   let page;
   if (route.page === 'article') page = <ArticlePage id={route.id} articles={visible} status={status} onToast={onToast} reload={reload} />;
+  else if (route.page === 'a4') page = <A4Page id={route.id} articles={visible} status={status} onToast={onToast} reload={reload} />;
   else if (route.page === 'index') page = <IndexPage articles={visible} status={status} isAdmin topic={route.topic} />;
   else if (route.page === 'compose') page = <Compose rootId={route.rootId} articles={visible} onToast={onToast} reload={reload} />;
   else page = <Home articles={published} status={status} onToast={onToast} />;

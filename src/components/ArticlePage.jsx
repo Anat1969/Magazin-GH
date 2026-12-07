@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDate, go, issueNumbers, readingMinutes, seriesOf } from '../data';
 import { supabase, TABLE } from '../supabase';
 import Cover from './Cover';
+import ImagePanel from './ImagePanel';
 import ReadAloud from './ReadAloud';
 
 function Editable({ as: Tag = 'p', editing, value, onChange, className }) {
@@ -164,7 +165,7 @@ export default function ArticlePage({ id, articles, status, onToast, reload }) {
             ) : (
               <>
                 <button type="button" className="link-btn" onClick={share}>שיתוף</button>
-                <button type="button" className="link-btn" onClick={() => window.print()}>הדפסה או PDF</button>
+                <a className="link-btn" href={`#/a4/${article.id}`}>דף A4 להורדה</a>
                 <button type="button" className="link-btn" onClick={startEdit}>עריכת הטקסט</button>
                 <button type="button" className="link-btn" onClick={togglePublish} disabled={busy}>
                   {article.published === false ? 'החזרה לשער' : 'הסתרה מהשער'}
@@ -173,6 +174,7 @@ export default function ArticlePage({ id, articles, status, onToast, reload }) {
             )}
           </div>
           {editing && <p className="aside__hint">לוחצים על כל טקסט בכתבה ומשנים אותו ישירות.</p>}
+          {!editing && <ImagePanel article={article} onToast={onToast} reload={reload} />}
           <details className="source">
             <summary className="mono">מקור הקלט</summary>
             {article.source_input ? (
